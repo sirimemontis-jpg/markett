@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR Smart Money Market — ตลาดน้อยนักคำนวณ</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#fffbe1',
+                            100: '#fff3b8',
+                            400: '#facc15',
+                            500: '#eab308',
+                            600: '#ca8a04',
+                            700: '#a16207',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- MediaPipe Hands CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .shake-animation {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+
+        .pulse-glow {
+            animation: glow 1.5s infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 10px #facc15, inset 0 0 10px #facc15; }
+            to { box-shadow: 0 0 25px #eab308, inset 0 0 15px #eab308; }
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-800 min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 overflow-x-hidden">
+
+    <!-- Main Outer Container -->
+    <div class="relative w-full max-w-5xl bg-slate-800 rounded-3xl shadow-2xl overflow-hidden border border-slate-700 flex flex-col min-h-[680px]">
+
+        <!-- START SCREEN -->
+        <div id="startScreen" class="absolute inset-0 z-30 flex flex-col items-center justify-between p-6 sm:p-10 bg-gradient-to-br from-indigo-900 via-slate-900 to-amber-950 text-white overflow-y-auto">
+            <div class="text-center mt-4">
+                <div class="inline-flex items-center gap-2 bg-amber-500/20 text-amber-300 border border-amber-500/40 px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium mb-3">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> เกมการเรียนรู้คณิตศาสตร์ AR ป.3
+                </div>
+                <h1 class="text-3xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-500 drop-shadow-md">
+                    AR Smart Money Market
+                </h1>
+                <p class="text-slate-300 text-base sm:text-lg mt-2 font-light">ตลาดน้อยนักคำนวณ — เรียนรู้เรื่องเงินไทยด้วยกล้อง AR และระบบจับมือ</p>
+            </div>
+
+            <!-- Start Form -->
+            <div class="w-full max-w-md bg-slate-800/80 backdrop-blur-md border border-slate-700 p-6 rounded-2xl shadow-xl my-4 space-y-5">
+                <div>
+                    <label for="playerNameInput" class="block text-sm font-medium text-slate-300 mb-1">
+                        <i class="fa-solid fa-user text-amber-400 mr-1"></i> ชื่อผู้เล่น / ชื่อรหัสนักเรียน:
+                    </label>
+                    <input type="text" id="playerNameInput" placeholder="กรอกชื่อของคุณ..." maxLength="20"
+                           class="w-full px-4 py-3 bg-slate-900/90 border border-slate-600 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 transition font-medium text-center">
+                </div>
+
+                <!-- Settings Controls -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="toggleCameraBtn" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 bg-slate-700 hover:bg-slate-600 border border-slate-600 rounded-xl text-xs sm:text-sm font-medium text-slate-200 transition">
+                        <i id="cameraIcon" class="fa-solid fa-camera text-emerald-400"></i>
+                        <span id="cameraText">โหมด: โกล้อง AR</span>
+                    </button>
+                    <button id="toggleSoundBtn" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 bg-slate-700 hover:bg-slate-600 border border-slate-600 rounded-xl text-xs sm:text-sm font-medium text-slate-200 transition">
+                        <i id="soundIcon" class="fa-solid fa-volume-high text-amber-400"></i>
+                        <span id="soundText">เสียง: เปิด</span>
+                    </button>
+                </div>
+
+                <div class="pt-2">
+                    <button id="startGameBtn" class="w-full py-4 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-lg rounded-xl shadow-lg shadow-amber-500/30 transform active:scale-95 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-play text-xl"></i> เริ่มเล่นเกมเลย!
+                    </button>
+                </div>
+            </div>
+
+            <!-- Start Footer Buttons -->
+            <div class="flex flex-wrap justify-center gap-3 w-full max-w-md pb-2">
+                <button id="openLeaderboardBtn" class="px-4 py-2 bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-amber-400"></i> ตารางคะแนนสูงสุด
+                </button>
+                <button id="openGuideBtn" class="px-4 py-2 bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-circle-question text-sky-400"></i> วิธีเล่น
+                </button>
+            </div>
+        </div>
+
+        <!-- GAME PLAY SCREEN -->
+        <div id="gameScreen" class="relative flex-1 flex flex-col hidden bg-slate-900">
+            <!-- Top HUD Bar -->
+            <div class="bg-slate-800/90 border-b border-slate-700 px-4 py-2.5 flex items-center justify-between text-white z-20 shadow-md">
+                <div class="flex items-center gap-3">
+                    <div class="bg-amber-500/20 border border-amber-500/40 text-amber-300 px-3 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check"></i>
+                        <span>ข้อ <span id="hudQuestionIndex">1</span>/10</span>
+                    </div>
+                    <!-- Progress Bar -->
+                    <div class="w-24 sm:w-36 h-2.5 bg-slate-700 rounded-full overflow-hidden hidden sm:block">
+                        <div id="progressBar" class="h-full bg-amber-400 transition-all duration-300" style="width: 10%;"></div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Status / Hand Indicator -->
+                <div id="handStatusTag" class="hidden md:flex items-center gap-1.5 bg-slate-700/80 text-slate-300 px-3 py-1 rounded-lg text-xs">
+                    <i class="fa-solid fa-hand text-amber-400"></i>
+                    <span id="handStatusText">กำลังค้นหามือ...</span>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 px-3 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-star text-amber-400"></i>
+                        <span>คะแนน: <span id="hudScore">0</span></span>
+                    </div>
+                    <button id="hudExitBtn" title="ออกจากเกม" class="text-slate-400 hover:text-red-400 px-2 py-1 text-base transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Interactive Canvas Area -->
+            <div class="relative flex-1 w-full h-full min-h-[460px] bg-slate-950 overflow-hidden flex items-center justify-center">
+                <!-- Video Element (Hidden/Behind Canvas) -->
+                <video id="webcamVideo" class="hidden" playsinline></video>
+
+                <!-- Rendering Canvas -->
+                <canvas id="gameCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+                <!-- Product Display Box Overlay (Top Left inside canvas area) -->
+                <div id="productOverlay" class="absolute top-3 left-3 z-10 bg-slate-900/85 backdrop-blur-md border-2 border-amber-400/80 p-3 sm:p-4 rounded-2xl shadow-xl max-w-[240px] sm:max-w-[280px] text-white">
+                    <div class="text-[10px] sm:text-xs font-semibold text-amber-400 uppercase tracking-wider mb-1">สินค้าที่คุณต้องซื้อ</div>
+                    <div class="flex items-center gap-3">
+                        <div id="productEmoji" class="text-3xl sm:text-4xl bg-slate-800 p-2 rounded-xl border border-slate-700 flex items-center justify-center min-w-[50px]">🥛</div>
+                        <div>
+                            <div id="productName" class="font-bold text-sm sm:text-base text-slate-100 leading-tight">นมสด</div>
+                            <div class="text-xs text-slate-400 mt-0.5">ราคา: <span id="productPrice" class="text-amber-300 font-extrabold text-base sm:text-lg">12</span> บาท</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Controls Overlay (Top Right inside canvas area) -->
+                <div class="absolute top-3 right-3 z-10 flex flex-col sm:flex-row gap-2">
+                    <button id="hintBtn" class="bg-indigo-600/90 hover:bg-indigo-500 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-lg backdrop-blur-sm border border-indigo-400/50 flex items-center gap-1.5 transition active:scale-95">
+                        <i class="fa-solid fa-lightbulb text-yellow-300"></i> คำใบ้ (-20 คะแนน)
+                    </button>
+                    <button id="resetTrayBtn" class="bg-slate-700/90 hover:bg-slate-600 text-slate-200 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-lg backdrop-blur-sm border border-slate-500/50 flex items-center gap-1.5 transition active:scale-95">
+                        <i class="fa-solid fa-rotate-left"></i> คืนเงิน
+                    </button>
+                </div>
+
+                <!-- Pay Button Overlay (Bottom Center inside canvas area) -->
+                <div class="absolute bottom-4 z-10 flex items-center justify-center w-full px-4">
+                    <button id="payBtn" class="px-8 py-3.5 bg-gradient-to-r from-emerald-500 via-green-500 to-emerald-600 hover:from-emerald-400 hover:to-green-500 text-white font-extrabold text-lg sm:text-xl rounded-2xl shadow-xl shadow-emerald-900/40 border-2 border-emerald-300 active:scale-95 transition transform flex items-center gap-2">
+                        <i class="fa-solid fa-cash-register"></i> ชำระเงิน
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FEEDBACK RESULT MODAL -->
+        <div id="feedbackModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md hidden">
+            <div id="feedbackCard" class="bg-slate-800 border-2 border-slate-700 rounded-3xl p-6 max-w-md w-full text-center text-white shadow-2xl transform transition-all duration-300 scale-95 opacity-0">
+                <div id="feedbackIcon" class="w-16 h-16 rounded-full mx-auto flex items-center justify-center text-3xl mb-3 bg-emerald-500/20 text-emerald-400 border border-emerald-500">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h3 id="feedbackTitle" class="text-2xl font-bold text-amber-300 mb-1">ถูกต้องแล้ว!</h3>
+                <p id="feedbackDetail" class="text-slate-300 text-sm mb-4">จ่ายเงิน 12 บาท พอดีเป๊ะ</p>
+                
+                <!-- Explanation Box -->
+                <div id="explanationBox" class="bg-slate-900/90 border border-slate-700 p-3.5 rounded-xl text-left text-xs sm:text-sm text-slate-300 mb-5 leading-relaxed">
+                    <span class="text-amber-400 font-semibold block mb-0.5"><i class="fa-solid fa-book-open mr-1"></i> คำอธิบาย:</span>
+                    <span id="explanationText">10 บาท + 2 บาท = 12 บาท</span>
+                </div>
+
+                <button id="nextQuestionBtn" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-base rounded-xl shadow-lg transition active:scale-95">
+                    ข้อถัดไป <i class="fa-solid fa-arrow-right ml-1"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- SUMMARY END SCREEN -->
+        <div id="summaryScreen" class="absolute inset-0 z-40 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-10 flex flex-col items-center justify-between hidden overflow-y-auto">
+            <div class="text-center mt-2">
+                <div class="text-5xl mb-2">🎉</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-amber-300">เก่งมาก! จบการทดสอบแล้ว</h2>
+                <p class="text-slate-300 text-sm sm:text-base mt-1">สรุปผลการเล่นเกม AR Smart Money Market</p>
+            </div>
+
+            <div class="w-full max-w-lg bg-slate-800/90 border border-slate-700 rounded-2xl p-6 shadow-xl my-4 space-y-4">
+                <!-- Stars -->
+                <div id="starsContainer" class="flex justify-center text-3xl text-amber-400 gap-2">
+                    <i class="fa-solid fa-star"></i>
+                    <i class="fa-solid fa-star"></i>
+                    <i class="fa-solid fa-star"></i>
+                </div>
+
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700">
+                        <div class="text-xs text-slate-400 mb-1">คะแนนรวมสุทธิ</div>
+                        <div id="summaryFinalScore" class="text-2xl sm:text-3xl font-extrabold text-amber-400">850</div>
+                    </div>
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700">
+                        <div class="text-xs text-slate-400 mb-1">ความถูกต้อง</div>
+                        <div id="summaryAccuracy" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">100%</div>
+                    </div>
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700">
+                        <div class="text-xs text-slate-400 mb-1">ตอบถูกทั้งหมด</div>
+                        <div id="summaryCorrect" class="text-lg font-bold text-slate-200">10 / 10 ข้อ</div>
+                    </div>
+                    <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700">
+                        <div class="text-xs text-slate-400 mb-1">เวลาที่ใช้รวม</div>
+                        <div id="summaryTime" class="text-lg font-bold text-slate-200">01:45 นาที</div>
+                    </div>
+                </div>
+
+                <!-- High Score Banner -->
+                <div id="newHighScoreTag" class="hidden bg-amber-500/20 border border-amber-500 text-amber-300 text-xs sm:text-sm font-bold text-center py-2 rounded-xl">
+                    🏆 สร้างสถิติใหม่ประจำเครื่อง!
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 w-full max-w-lg mb-2">
+                <button id="restartGameBtn" class="flex-1 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-lg transition active:scale-95 text-center">
+                    <i class="fa-solid fa-rotate-right mr-1"></i> เล่นอีกครั้ง
+                </button>
+                <button id="summaryLeaderboardBtn" class="flex-1 py-3.5 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl border border-slate-600 transition active:scale-95 text-center">
+                    <i class="fa-solid fa-trophy text-amber-400 mr-1"></i> ตารางคะแนน
+                </button>
+            </div>
+        </div>
+
+        <!-- LEADERBOARD MODAL -->
+        <div id="leaderboardModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md hidden">
+            <div class="bg-slate-800 border border-slate-700 rounded-3xl p-5 sm:p-6 max-w-lg w-full text-white shadow-2xl flex flex-col max-h-[85vh]">
+                <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                    <h3 class="text-xl font-bold text-amber-300 flex items-center gap-2">
+                        <i class="fa-solid fa-trophy text-amber-400"></i> ตารางอันดับคะแนนสูงสุด (Top 10)
+                    </h3>
+                    <button id="closeLeaderboardBtn" class="text-slate-400 hover:text-white text-xl">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Table Content -->
+                <div class="flex-1 overflow-y-auto pr-1">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead class="text-xs uppercase bg-slate-900 text-slate-400 sticky top-0">
+                            <tr>
+                                <th class="py-2 px-2">#</th>
+                                <th class="py-2 px-2">ชื่อ</th>
+                                <th class="py-2 px-2 text-center">คะแนน</th>
+                                <th class="py-2 px-2 text-center">ถูกต้อง</th>
+                                <th class="py-2 px-2 text-right">เวลา</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboardTableBody" class="divide-y divide-slate-700/60 text-slate-200">
+                            <!-- Injected dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-700 flex justify-end">
+                    <button id="closeLeaderboardBtn2" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-sm font-semibold">
+                        ปิด
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GUIDE TUTORIAL MODAL -->
+        <div id="guideModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md hidden">
+            <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 max-w-lg w-full text-white shadow-2xl max-h-[85vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                    <h3 class="text-xl font-bold text-amber-300 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-question text-sky-400"></i> วิธีการเล่นเกม
+                    </h3>
+                    <button id="closeGuideBtn" class="text-slate-400 hover:text-white text-xl">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    <div class="flex gap-3">
+                        <div class="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 font-bold">1</div>
+                        <div>
+                            <strong class="text-white block">โหมด AR Hand Gestures:</strong>
+                            เปิดกล้อง แล้วใช้นิ้วชี้กับนิ้วหัวแม่มือ <strong>"จีบเข้าหากัน"</strong> (Pinch) เหนือเหรียญหรือธนบัตรเพื่อหยิบ และลากไปวางบนถาด
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <div class="w-8 h-8 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0 font-bold">2</div>
+                        <div>
+                            <strong class="text-white block">โหมด Fallback (สัมผัส/เมาส์):</strong>
+                            หากไม่มีกล้อง คุณสามารถใช้เมาส์คลิกลาก หรือใช้นิ้วแตะลากเหรียญและธนบัตรบนหน้าจอได้ทันที
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 font-bold">3</div>
+                        <div>
+                            <strong class="text-white block">การคำนวณเงิน:</strong>
+                            วางเงินรวมกันให้ตรงกับราคาสินค้า แล้วกดปุ่ม <strong>"ชำระเงิน"</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 pt-3 border-t border-slate-700 flex justify-end">
+                    <button id="closeGuideBtn2" class="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm">
+                        เข้าใจแล้ว!
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * QUESTION_BANK
+         * Contains at least 32 distinct questions categorized by difficulty:
+         * easy (12), medium (12), hard (8)
+         */
+        const QUESTION_BANK = [
+            // EASY (1-12)
+            {
+                id: "q_e01",
+                difficulty: "easy",
+                product: { name: "นมสด", emoji: "🥛", price: 12 },
+                moneyPieces: [
+                    { id: "m1", value: 10 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m3"]],
+                explanation: "10 บาท + 2 บาท = 12 บาท"
+            },
+            {
+                id: "q_e02",
+                difficulty: "easy",
+                product: { name: "แอปเปิ้ล", emoji: "🍎", price: 15 },
+                moneyPieces: [
+                    { id: "m1", value: 10 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "10 บาท + 5 บาท = 15 บาท"
+            },
+            {
+                id: "q_e03",
+                difficulty: "easy",
+                product: { name: "ดินสอไม้", emoji: "✏️", price: 7 },
+                moneyPieces: [
+                    { id: "m1", value: 5 },
+                    { id: "m2", value: 2 },
+                    { id: "m3", value: 1 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "5 บาท + 2 บาท = 7 บาท"
+            },
+            {
+                id: "q_e04",
+                difficulty: "easy",
+                product: { name: "ยางลบ", emoji: "🧽", price: 8 },
+                moneyPieces: [
+                    { id: "m1", value: 5 },
+                    { id: "m2", value: 2 },
+                    { id: "m3", value: 1 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m2", "m3"], ["m1", "m2", "m4"]],
+                explanation: "5 บาท + 2 บาท + 1 บาท = 8 บาท"
+            },
+            {
+                id: "q_e05",
+                difficulty: "easy",
+                product: { name: "อมยิ้ม", emoji: "🍭", price: 6 },
+                moneyPieces: [
+                    { id: "m1", value: 5 },
+                    { id: "m2", value: 2 },
+                    { id: "m3", value: 1 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m3"], ["m1", "m4"]],
+                explanation: "5 บาท + 1 บาท = 6 บาท"
+            },
+            {
+                id: "q_e06",
+                difficulty: "easy",
+                product: { name: "สมุดโน้ต", emoji: "📓", price: 20 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 2 }
+                ],
+                validCombinations: [["m1"]],
+                explanation: "ใช้ธนบัตร 20 บาท จำนวน 1 ฉบับพอดี"
+            },
+            {
+                id: "q_e07",
+                difficulty: "easy",
+                product: { name: "ไม้บรรทัด", emoji: "📏", price: 11 },
+                moneyPieces: [
+                    { id: "m1", value: 10 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m4"]],
+                explanation: "10 บาท + 1 บาท = 11 บาท"
+            },
+            {
+                id: "q_e08",
+                difficulty: "easy",
+                product: { name: "กล้วยหอม", emoji: "🍌", price: 17 },
+                moneyPieces: [
+                    { id: "m1", value: 10 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "10 บาท + 5 บาท + 2 บาท = 17 บาท"
+            },
+            {
+                id: "q_e09",
+                difficulty: "easy",
+                product: { name: "ขนมปัง", emoji: "🍞", price: 22 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m3"]],
+                explanation: "20 บาท + 2 บาท = 22 บาท"
+            },
+            {
+                id: "q_e10",
+                difficulty: "easy",
+                product: { name: "น้ำส้มเกล็ดหิมะ", emoji: "🍊", price: 25 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "20 บาท + 5 บาท = 25 บาท"
+            },
+            {
+                id: "q_e11",
+                difficulty: "easy",
+                product: { name: "ไอศกรีมแท่ง", emoji: "🍦", price: 16 },
+                moneyPieces: [
+                    { id: "m1", value: 10 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 1 },
+                    { id: "m4", value: 2 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "10 บาท + 5 บาท + 1 บาท = 16 บาท"
+            },
+            {
+                id: "q_e12",
+                difficulty: "easy",
+                product: { name: "ซาลาเปา", emoji: "🥟", price: 18 },
+                moneyPieces: [
+                    { id: "m1", value: 10 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m2", "m3", "m4"]],
+                explanation: "10 บาท + 5 บาท + 2 บาท + 1 บาท = 18 บาท"
+            },
+
+            // MEDIUM (13-24)
+            {
+                id: "q_m01",
+                difficulty: "medium",
+                product: { name: "สีไม้ 12 สี", emoji: "🎨", price: 35 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 2 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "20 บาท + 10 บาท + 5 บาท = 35 บาท"
+            },
+            {
+                id: "q_m02",
+                difficulty: "medium",
+                product: { name: "แก้วน้ำมีหู", emoji: "🥛", price: 42 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "20 บาท + 20 บาท + 2 บาท = 42 บาท"
+            },
+            {
+                id: "q_m03",
+                difficulty: "medium",
+                product: { name: "ไฟฉายจิ๋ว", emoji: "🔦", price: 50 },
+                moneyPieces: [
+                    { id: "m1", value: 50 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 10 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1"]],
+                explanation: "ใช้ธนบัตร 50 บาท 1 ฉบับพอดี"
+            },
+            {
+                id: "q_m04",
+                difficulty: "medium",
+                product: { name: "จานกระดาษแพ็ค", emoji: "🍽️", price: 37 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 2 }
+                ],
+                validCombinations: [["m1", "m2", "m3", "m4"]],
+                explanation: "20 + 10 + 5 + 2 = 37 บาท"
+            },
+            {
+                id: "q_m05",
+                difficulty: "medium",
+                product: { name: "กระปุกออมสิน", emoji: "🐖", price: 55 },
+                moneyPieces: [
+                    { id: "m1", value: 50 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 10 },
+                    { id: "m4", value: 2 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "50 บาท + 5 บาท = 55 บาท"
+            },
+            {
+                id: "q_m06",
+                difficulty: "medium",
+                product: { name: "กล่องข้าวลายการ์ตูน", emoji: "🍱", price: 62 },
+                moneyPieces: [
+                    { id: "m1", value: 50 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "50 + 10 + 2 = 62 บาท"
+            },
+            {
+                id: "q_m07",
+                difficulty: "medium",
+                product: { name: "หมวกกันแดด", emoji: "🧢", price: 70 },
+                moneyPieces: [
+                    { id: "m1", value: 50 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 10 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "50 บาท + 20 บาท = 70 บาท"
+            },
+            {
+                id: "q_m08",
+                difficulty: "medium",
+                product: { name: "พัดลมมือถือ", emoji: "🪭", price: 45 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 10 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "20 + 20 + 5 = 45 บาท"
+            },
+            {
+                id: "q_m09",
+                difficulty: "medium",
+                product: { name: "กระติกน้ำเด็ก", emoji: "🧃", price: 68 },
+                moneyPieces: [
+                    { id: "m1", value: 50 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 2 },
+                    { id: "m5", value: 1 }
+                ],
+                validCombinations: [["m1", "m2", "m3", "m4", "m5"]],
+                explanation: "50 + 10 + 5 + 2 + 1 = 68 บาท"
+            },
+            {
+                id: "q_m10",
+                difficulty: "medium",
+                product: { name: "ถุงผ้าลดโลกร้อน", emoji: "🛍️", price: 32 },
+                moneyPieces: [
+                    { id: "m1", value: 20 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "20 + 10 + 2 = 32 บาท"
+            },
+            {
+                id: "q_m11",
+                difficulty: "medium",
+                product: { name: "แปรงสีฟันไฟฟ้า", emoji: "🪥", price: 58 },
+                moneyPieces: [
+                    { id: "m1", value: 50 },
+                    { id: "m2", value: 5 },
+                    { id: "m3", value: 2 },
+                    { id: "m4", value: 1 }
+                ],
+                validCombinations: [["m1", "m2", "m3", "m4"]],
+                explanation: "50 + 5 + 2 + 1 = 58 บาท"
+            },
+            {
+                id: "q_m12",
+                difficulty: "medium",
+                product: { name: "ร่มพับ ลายสวย", emoji: "☂️", price: 75 },
+                moneyPieces: [
+                    { id: "m1", value: 50 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 10 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "50 + 20 + 5 = 75 บาท"
+            },
+
+            // HARD (25-32)
+            {
+                id: "q_h01",
+                difficulty: "hard",
+                product: { name: "ชุดเครื่องเขียนครบเซ็ต", emoji: "✏️", price: 100 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 50 },
+                    { id: "m3", value: 20 },
+                    { id: "m4", value: 10 }
+                ],
+                validCombinations: [["m1"]],
+                explanation: "ใช้ธนบัตร 100 บาท 1 ฉบับพอดี"
+            },
+            {
+                id: "q_h02",
+                difficulty: "hard",
+                product: { name: "เป้สะพายหลัง", emoji: "🎒", price: 120 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 10 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "100 บาท + 20 บาท = 120 บาท"
+            },
+            {
+                id: "q_h03",
+                difficulty: "hard",
+                product: { name: "นาฬิกาปลุกเดินเรือ", emoji: "⏰", price: 135 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 10 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1", "m2", "m3", "m4"]],
+                explanation: "100 + 20 + 10 + 5 = 135 บาท"
+            },
+            {
+                id: "q_h04",
+                difficulty: "hard",
+                product: { name: "บอร์ดเกมวางแผน", emoji: "🎲", price: 110 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 20 },
+                    { id: "m4", value: 5 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "100 บาท + 10 บาท = 110 บาท"
+            },
+            {
+                id: "q_h05",
+                difficulty: "hard",
+                product: { name: "หูฟังบลูทูธไร้สาย", emoji: "🎧", price: 142 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 20 },
+                    { id: "m4", value: 2 }
+                ],
+                validCombinations: [["m1", "m2", "m3", "m4"]],
+                explanation: "100 + 20 + 20 + 2 = 142 บาท"
+            },
+            {
+                id: "q_h06",
+                difficulty: "hard",
+                product: { name: "โคมไฟอ่านหนังสือ", emoji: "💡", price: 125 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 20 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 10 }
+                ],
+                validCombinations: [["m1", "m2", "m3"]],
+                explanation: "100 + 20 + 5 = 125 บาท"
+            },
+            {
+                id: "q_h07",
+                difficulty: "hard",
+                product: { name: "ลูกฟุตบอลยาง", emoji: "⚽", price: 118 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 10 },
+                    { id: "m3", value: 5 },
+                    { id: "m4", value: 2 },
+                    { id: "m5", value: 1 }
+                ],
+                validCombinations: [["m1", "m2", "m3", "m4", "m5"]],
+                explanation: "100 + 10 + 5 + 2 + 1 = 118 บาท"
+            },
+            {
+                id: "q_h08",
+                difficulty: "hard",
+                product: { name: "รองเท้าพละเด็ก", emoji: "👟", price: 150 },
+                moneyPieces: [
+                    { id: "m1", value: 100 },
+                    { id: "m2", value: 50 },
+                    { id: "m3", value: 20 },
+                    { id: "m4", value: 10 }
+                ],
+                validCombinations: [["m1", "m2"]],
+                explanation: "100 บาท + 50 บาท = 150 บาท"
+            }
+        ];
+
+        function validateQuestionBank() {
+            if (!Array.isArray(QUESTION_BANK) || QUESTION_BANK.length < 30) {
+                console.error("Question bank verification failed: Must have at least 30 items.");
+                return false;
+            }
+            const ids = new Set();
+            for (let q of QUESTION_BANK) {
+                if (ids.has(q.id)) {
+                    console.error("Duplicate question ID found:", q.id);
+                    return false;
+                }
+                ids.add(q.id);
+
+                // Verify combinations math
+                let validFound = false;
+                for (let combo of q.validCombinations) {
+                    let total = 0;
+                    for (let pieceId of combo) {
+                        const piece = q.moneyPieces.find(p => p.id === pieceId);
+                        if (piece) total += piece.value;
+                    }
+                    if (total === q.product.price) {
+                        validFound = true;
+                    }
+                }
+                if (!validFound) {
+                    console.error("Question solution mismatch for ID:", q.id);
+                    return false;
+                }
+            }
+            return true;
+        }
+        validateQuestionBank();
+
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+            }
+
+            playCoin() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1200, now);
+                osc.frequency.exponentialRampToValueAtTime(2400, now + 0.1);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.08;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                });
+            }
+
+            playWrong() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.setValueAtTime(110, now + 0.12);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playClick() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(200, now + 0.05);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+
+            playHint() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.2);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+        }
+
+        const soundFX = new SoundFX();
+
+        const STORAGE_KEY = "arSmartMoneyMarketLeaderboard";
+
+        let gameState = {
+            playerName: "นักเรียนตัวน้อย",
+            useCamera: true,
+            isAudioOn: true,
+            currentQuestionIndex: 0,
+            score: 0,
+            questionList: [],
+            currentQuestion: null,
+            currentMoneyPieces: [], // Dynamic interactive objects
+            trayPieces: [], // Piece IDs placed in tray
+            questionBaseScore: 100,
+            wrongAttemptsCount: 0,
+            totalWrongCount: 0,
+            startTime: 0,
+            endTime: 0,
+            highlightedPieceId: null, // For hint
+            
+            // Hand tracking / Input state
+            handCursor: { x: 0, y: 0, isPinching: false, state: 'normal' }, // normal, hover, holding, miss
+            smoothedHand: { x: 0, y: 0 },
+            draggedPiece: null,
+            dragOffset: { x: 0, y: 0 }
+        };
+
+        // MediaPipe & Camera objects
+        let handsDetector = null;
+        let cameraController = null;
+        let animationFrameId = null;
+
+        const DOM = {
+            startScreen: document.getElementById('startScreen'),
+            gameScreen: document.getElementById('gameScreen'),
+            summaryScreen: document.getElementById('summaryScreen'),
+            playerNameInput: document.getElementById('playerNameInput'),
+            toggleCameraBtn: document.getElementById('toggleCameraBtn'),
+            cameraIcon: document.getElementById('cameraIcon'),
+            cameraText: document.getElementById('cameraText'),
+            toggleSoundBtn: document.getElementById('toggleSoundBtn'),
+            soundIcon: document.getElementById('soundIcon'),
+            soundText: document.getElementById('soundText'),
+            startGameBtn: document.getElementById('startGameBtn'),
+            openLeaderboardBtn: document.getElementById('openLeaderboardBtn'),
+            openGuideBtn: document.getElementById('openGuideBtn'),
+            hudQuestionIndex: document.getElementById('hudQuestionIndex'),
+            hudScore: document.getElementById('hudScore'),
+            progressBar: document.getElementById('progressBar'),
+            handStatusTag: document.getElementById('handStatusTag'),
+            handStatusText: document.getElementById('handStatusText'),
+            hudExitBtn: document.getElementById('hudExitBtn'),
+            webcamVideo: document.getElementById('webcamVideo'),
+            gameCanvas: document.getElementById('gameCanvas'),
+            productEmoji: document.getElementById('productEmoji'),
+            productName: document.getElementById('productName'),
+            productPrice: document.getElementById('productPrice'),
+            hintBtn: document.getElementById('hintBtn'),
+            resetTrayBtn: document.getElementById('resetTrayBtn'),
+            payBtn: document.getElementById('payBtn'),
+            feedbackModal: document.getElementById('feedbackModal'),
+            feedbackCard: document.getElementById('feedbackCard'),
+            feedbackIcon: document.getElementById('feedbackIcon'),
+            feedbackTitle: document.getElementById('feedbackTitle'),
+            feedbackDetail: document.getElementById('feedbackDetail'),
+            explanationText: document.getElementById('explanationText'),
+            nextQuestionBtn: document.getElementById('nextQuestionBtn'),
+            summaryFinalScore: document.getElementById('summaryFinalScore'),
+            summaryAccuracy: document.getElementById('summaryAccuracy'),
+            summaryCorrect: document.getElementById('summaryCorrect'),
+            summaryTime: document.getElementById('summaryTime'),
+            newHighScoreTag: document.getElementById('newHighScoreTag'),
+            starsContainer: document.getElementById('starsContainer'),
+            restartGameBtn: document.getElementById('restartGameBtn'),
+            summaryLeaderboardBtn: document.getElementById('summaryLeaderboardBtn'),
+            leaderboardModal: document.getElementById('leaderboardModal'),
+            closeLeaderboardBtn: document.getElementById('closeLeaderboardBtn'),
+            closeLeaderboardBtn2: document.getElementById('closeLeaderboardBtn2'),
+            leaderboardTableBody: document.getElementById('leaderboardTableBody'),
+            guideModal: document.getElementById('guideModal'),
+            closeGuideBtn: document.getElementById('closeGuideBtn'),
+            closeGuideBtn2: document.getElementById('closeGuideBtn2')
+        };
+
+        const ctx = DOM.gameCanvas.getContext('2d');
+
+        /**
+         * Renders high-quality cartoon Thai coins and banknotes using HTML5 Canvas 2D
+         */
+        function drawCartoonMoney(ctx, piece, isHovered, isHighlighted) {
+            const { x, y, width, height, value, isCoin } = piece;
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Glow if hint active or hovered
+            if (isHighlighted) {
+                ctx.shadowColor = '#facc15'; // yellow glow
+                ctx.shadowBlur = 25;
+            } else if (isHovered) {
+                ctx.shadowColor = '#38bdf8'; // blue glow
+                ctx.shadowBlur = 15;
+            } else {
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetY = 4;
+            }
+
+            if (isCoin) {
+                // COIN DRAWING
+                const radius = width / 2;
+                
+                // Outer ring/border
+                ctx.beginPath();
+                ctx.arc(0, 0, radius, 0, Math.PI * 2);
+
+                let grad = ctx.createRadialGradient(-radius*0.3, -radius*0.3, radius*0.1, 0, 0, radius);
+                if (value === 1) { // Silver 1 Baht
+                    grad.addColorStop(0, '#f1f5f9');
+                    grad.addColorStop(0.7, '#cbd5e1');
+                    grad.addColorStop(1, '#94a3b8');
+                } else if (value === 2) { // Gold/Bronze 2 Baht
+                    grad.addColorStop(0, '#fef08a');
+                    grad.addColorStop(0.7, '#eab308');
+                    grad.addColorStop(1, '#ca8a04');
+                } else if (value === 5) { // Copper-silver 5 Baht
+                    grad.addColorStop(0, '#f8fafc');
+                    grad.addColorStop(0.8, '#cbd5e1');
+                    grad.addColorStop(1, '#64748b');
+                } else if (value === 10) { // Bimetallic 10 Baht
+                    grad.addColorStop(0, '#fef08a');
+                    grad.addColorStop(0.6, '#eab308');
+                    grad.addColorStop(1, '#a16207');
+                }
+
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // Inner core for 10 Baht
+                if (value === 10) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius * 0.62, 0, Math.PI * 2);
+                    let innerGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.62);
+                    innerGrad.addColorStop(0, '#ffffff');
+                    innerGrad.addColorStop(0.8, '#e2e8f0');
+                    innerGrad.addColorStop(1, '#94a3b8');
+                    ctx.fillStyle = innerGrad;
+                    ctx.fill();
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.stroke();
+                }
+
+                // Inner ring detail
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                ctx.stroke();
+
+                // Value Text
+                ctx.shadowColor = 'transparent';
+                ctx.fillStyle = (value === 10) ? '#1e293b' : '#0f172a';
+                ctx.font = `bold ${Math.round(radius * 0.75)}px Prompt`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(value, 0, -2);
+
+                ctx.font = `bold ${Math.round(radius * 0.32)}px Prompt`;
+                ctx.fillText('บาท', 0, radius * 0.45);
+
+            } else {
+                // BANKNOTE DRAWING
+                const w = width;
+                const h = height;
+
+                // Main Bill Body
+                ctx.beginPath();
+                ctx.roundRect(-w/2, -h/2, w, h, 10);
+
+                let grad = ctx.createLinearGradient(-w/2, -h/2, w/2, h/2);
+                if (value === 20) { // Green 20 Baht
+                    grad.addColorStop(0, '#4ade80');
+                    grad.addColorStop(0.5, '#22c55e');
+                    grad.addColorStop(1, '#15803d');
+                } else if (value === 50) { // Blue 50 Baht
+                    grad.addColorStop(0, '#38bdf8');
+                    grad.addColorStop(0.5, '#0284c7');
+                    grad.addColorStop(1, '#0369a1');
+                } else if (value === 100) { // Red/Pink 100 Baht
+                    grad.addColorStop(0, '#f43f5e');
+                    grad.addColorStop(0.5, '#e11d48');
+                    grad.addColorStop(1, '#be123c');
+                }
+
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // Inner Decorative Border
+                ctx.beginPath();
+                ctx.roundRect(-w/2 + 5, -h/2 + 5, w - 10, h - 10, 6);
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.stroke();
+
+                // Text & Numbers
+                ctx.shadowColor = 'transparent';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `extrabold ${Math.round(h * 0.45)}px Prompt`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(value, -w * 0.15, -2);
+
+                ctx.font = `bold ${Math.round(h * 0.25)}px Prompt`;
+                ctx.fillText('บาท', w * 0.22, 2);
+
+                // Thai Cartoon Emblem Seal
+                ctx.beginPath();
+                ctx.arc(-w/2 + 16, -h/2 + 16, 8, 0, Math.PI*2);
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * Fisher-Yates Shuffle
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function generateGameQuestions() {
+            const easy = shuffleArray(QUESTION_BANK.filter(q => q.difficulty === 'easy')).slice(0, 4);
+            const medium = shuffleArray(QUESTION_BANK.filter(q => q.difficulty === 'medium')).slice(0, 4);
+            const hard = shuffleArray(QUESTION_BANK.filter(q => q.difficulty === 'hard')).slice(0, 2);
+
+            return shuffleArray([...easy, ...medium, ...hard]);
+        }
+
+        function initGame() {
+            const inputName = DOM.playerNameInput.value.trim();
+            if (inputName) gameState.playerName = inputName;
+
+            gameState.currentQuestionIndex = 0;
+            gameState.score = 0;
+            gameState.totalWrongCount = 0;
+            gameState.startTime = Date.now();
+            gameState.questionList = generateGameQuestions();
+
+            DOM.startScreen.classList.add('hidden');
+            DOM.summaryScreen.classList.add('hidden');
+            DOM.gameScreen.classList.remove('hidden');
+
+            loadQuestion(0);
+            resizeCanvas();
+
+            if (gameState.useCamera) {
+                startCamera();
+            } else {
+                stopCamera();
+                DOM.handStatusTag.classList.add('hidden');
+            }
+
+            requestAnimationFrame(drawLoop);
+        }
+
+        function loadQuestion(index) {
+            gameState.currentQuestionIndex = index;
+            gameState.currentQuestion = gameState.questionList[index];
+            gameState.trayPieces = [];
+            gameState.questionBaseScore = 100;
+            gameState.wrongAttemptsCount = 0;
+            gameState.highlightedPieceId = null;
+
+            // Update UI HUD
+            DOM.hudQuestionIndex.textContent = index + 1;
+            DOM.hudScore.textContent = gameState.score;
+            DOM.progressBar.style.width = `${((index + 1) / 10) * 100}%`;
+
+            // Product Display
+            DOM.productEmoji.textContent = gameState.currentQuestion.product.emoji;
+            DOM.productName.textContent = gameState.currentQuestion.product.name;
+            DOM.productPrice.textContent = gameState.currentQuestion.product.price;
+
+            // Initialize interactive money positions
+            setupMoneyPiecePositions();
+        }
+
+        function setupMoneyPiecePositions() {
+            const canvasW = DOM.gameCanvas.width || 800;
+            const canvasH = DOM.gameCanvas.height || 600;
+
+            const pieces = gameState.currentQuestion.moneyPieces;
+            const count = pieces.length;
+
+            // Spawn area: Bottom half of canvas
+            const spawnY = canvasH * 0.76;
+            const startX = canvasW * 0.15;
+            const availableW = canvasW * 0.7;
+            const stepX = availableW / Math.max(1, count - 1);
+
+            gameState.currentMoneyPieces = pieces.map((p, idx) => {
+                const isCoin = p.value <= 10;
+                const size = isCoin ? (p.value >= 10 ? 64 : 56) : 0;
+                const width = isCoin ? size : 110;
+                const height = isCoin ? size : 62;
+
+                const posX = count === 1 ? canvasW / 2 : startX + idx * stepX;
+                const posY = spawnY + (idx % 2 === 0 ? -10 : 10);
+
+                return {
+                    id: p.id,
+                    value: p.value,
+                    isCoin: isCoin,
+                    x: posX,
+                    y: posY,
+                    homeX: posX,
+                    homeY: posY,
+                    width: width,
+                    height: height,
+                    inTray: false
+                };
+            });
+        }
+
+        function resizeCanvas() {
+            const rect = DOM.gameCanvas.getBoundingClientRect();
+            DOM.gameCanvas.width = rect.width;
+            DOM.gameCanvas.height = rect.height;
+
+            if (gameState.currentQuestion) {
+                setupMoneyPiecePositions();
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function getTrayArea() {
+            const w = DOM.gameCanvas.width;
+            const h = DOM.gameCanvas.height;
+            return {
+                x: w * 0.5 - 150,
+                y: h * 0.28,
+                width: 300,
+                height: 180
+            };
+        }
+
+        function getTrayTotalValue() {
+            return gameState.currentMoneyPieces
+                .filter(p => p.inTray)
+                .reduce((sum, p) => sum + p.value, 0);
+        }
+
+        let lastPinchState = false;
+
+        function onHandResults(results) {
+            if (!gameState.useCamera) return;
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                DOM.handStatusText.textContent = "ตรวจพบมือแล้ว";
+                DOM.handStatusTag.className = "hidden md:flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-lg text-xs border border-emerald-500/30";
+
+                const landmarks = results.multiHandLandmarks[0];
+
+                // Landmarks: 4 = Thumb tip, 8 = Index tip
+                const thumb = landmarks[4];
+                const indexTip = landmarks[8];
+
+                // Mirror horizontally: 1 - landmark.x
+                const canvasW = DOM.gameCanvas.width;
+                const canvasH = DOM.gameCanvas.height;
+
+                const rawX = (1 - (thumb.x + indexTip.x) / 2) * canvasW;
+                const rawY = ((thumb.y + indexTip.y) / 2) * canvasH;
+
+                // Exponential Smoothing
+                gameState.smoothedHand.x = gameState.smoothedHand.x * 0.65 + rawX * 0.35;
+                gameState.smoothedHand.y = gameState.smoothedHand.y * 0.65 + rawY * 0.35;
+
+                // Distance calculation for Pinch
+                const dx = (thumb.x - indexTip.x) * canvasW;
+                const dy = (thumb.y - indexTip.y) * canvasH;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                // Hysteresis Thresholds
+                const pinchStartDist = 42;
+                const pinchEndDist = 60;
+
+                let isPinching = lastPinchState;
+                if (!lastPinchState && dist < pinchStartDist) {
+                    isPinching = true;
+                } else if (lastPinchState && dist > pinchEndDist) {
+                    isPinching = false;
+                }
+                lastPinchState = isPinching;
+
+                gameState.handCursor.x = gameState.smoothedHand.x;
+                gameState.handCursor.y = gameState.smoothedHand.y;
+                gameState.handCursor.isPinching = isPinching;
+
+                handleHandInteraction();
+
+            } else {
+                DOM.handStatusText.textContent = "กำลังค้นหามือ...";
+                DOM.handStatusTag.className = "hidden md:flex items-center gap-1.5 bg-slate-700/80 text-slate-300 px-3 py-1 rounded-lg text-xs";
+            }
+        }
+
+        function handleHandInteraction() {
+            const cursor = gameState.handCursor;
+
+            if (cursor.isPinching) {
+                if (!gameState.draggedPiece) {
+                    // Try to pick up a money piece under cursor
+                    const target = gameState.currentMoneyPieces.find(p => isCursorOverPiece(cursor, p));
+                    if (target) {
+                        gameState.draggedPiece = target;
+                        gameState.dragOffset = {
+                            x: target.x - cursor.x,
+                            y: target.y - cursor.y
+                        };
+                        cursor.state = 'holding';
+                        soundFX.playCoin();
+                    } else {
+                        cursor.state = 'miss';
+                    }
+                } else {
+                    // Update dragged piece position
+                    gameState.draggedPiece.x = cursor.x + gameState.dragOffset.x;
+                    gameState.draggedPiece.y = cursor.y + gameState.dragOffset.y;
+                    cursor.state = 'holding';
+                }
+            } else {
+                if (gameState.draggedPiece) {
+                    // Drop piece
+                    dropPiece(gameState.draggedPiece);
+                    gameState.draggedPiece = null;
+                }
+
+                // Hover check
+                const isHovering = gameState.currentMoneyPieces.some(p => isCursorOverPiece(cursor, p));
+                cursor.state = isHovering ? 'hover' : 'normal';
+            }
+        }
+
+        function isCursorOverPiece(cursor, piece) {
+            const rx = piece.width / 2;
+            const ry = piece.height / 2;
+            return cursor.x >= piece.x - rx && cursor.x <= piece.x + rx &&
+                   cursor.y >= piece.y - ry && cursor.y <= piece.y + ry;
+        }
+
+        function dropPiece(piece) {
+            const tray = getTrayArea();
+            const inTrayZone = piece.x >= tray.x && piece.x <= tray.x + tray.width &&
+                               piece.y >= tray.y && piece.y <= tray.y + tray.height;
+
+            if (inTrayZone) {
+                piece.inTray = true;
+            } else {
+                // Snap back home
+                piece.inTray = false;
+                piece.x = piece.homeX;
+                piece.y = piece.homeY;
+            }
+            soundFX.playCoin();
+        }
+
+        let isPointerDown = false;
+
+        DOM.gameCanvas.addEventListener('pointerdown', (e) => {
+            if (gameState.useCamera) return; // Ignore if AR camera active
+            const rect = DOM.gameCanvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            gameState.handCursor.x = px;
+            gameState.handCursor.y = py;
+
+            const target = gameState.currentMoneyPieces.find(p => isCursorOverPiece({x: px, y: py}, p));
+            if (target) {
+                gameState.draggedPiece = target;
+                gameState.dragOffset = {
+                    x: target.x - px,
+                    y: target.y - py
+                };
+                isPointerDown = true;
+                soundFX.playCoin();
+            }
+        });
+
+        DOM.gameCanvas.addEventListener('pointermove', (e) => {
+            if (gameState.useCamera) return;
+            const rect = DOM.gameCanvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            gameState.handCursor.x = px;
+            gameState.handCursor.y = py;
+
+            if (isPointerDown && gameState.draggedPiece) {
+                gameState.draggedPiece.x = px + gameState.dragOffset.x;
+                gameState.draggedPiece.y = py + gameState.dragOffset.y;
+            }
+        });
+
+        DOM.gameCanvas.addEventListener('pointerup', () => {
+            if (gameState.useCamera) return;
+            if (isPointerDown && gameState.draggedPiece) {
+                dropPiece(gameState.draggedPiece);
+                gameState.draggedPiece = null;
+                isPointerDown = false;
+            }
+        });
+
+        function drawLoop() {
+            const w = DOM.gameCanvas.width;
+            const h = DOM.gameCanvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Draw Video background if Camera Mode
+            if (gameState.useCamera && DOM.webcamVideo.readyState >= 2) {
+                ctx.save();
+                ctx.translate(w, 0);
+                ctx.scale(-1, 1); // Flip webcam video horizontally
+                ctx.drawImage(DOM.webcamVideo, 0, 0, w, h);
+                ctx.restore();
+
+                // Soft dark overlay over video for contrast
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                ctx.fillRect(0, 0, w, h);
+            } else {
+                // Gradient Background for Mouse/Fallback
+                let bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+                bgGrad.addColorStop(0, '#0f172a');
+                bgGrad.addColorStop(1, '#1e1b4b');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, w, h);
+            }
+
+            // 2. Draw Payment Tray
+            const tray = getTrayArea();
+            const trayTotal = getTrayTotalValue();
+            const requiredPrice = gameState.currentQuestion ? gameState.currentQuestion.product.price : 0;
+
+            let trayGlowColor = 'rgba(148, 163, 184, 0.3)';
+            let totalTextColor = '#f8fafc';
+
+            if (trayTotal === requiredPrice) {
+                trayGlowColor = 'rgba(34, 197, 94, 0.6)'; // Green glow
+                totalTextColor = '#4ade80';
+            } else if (trayTotal > requiredPrice) {
+                trayGlowColor = 'rgba(239, 68, 68, 0.6)'; // Red glow
+                totalTextColor = '#f87171';
+            }
+
+            // Tray Shadow & Outer glow
+            ctx.save();
+            ctx.shadowColor = trayGlowColor;
+            ctx.shadowBlur = 20;
+
+            ctx.beginPath();
+            ctx.roundRect(tray.x, tray.y, tray.width, tray.height, 20);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = trayGlowColor;
+            ctx.stroke();
+            ctx.restore();
+
+            // Tray Label & Real-time Total
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 14px Prompt';
+            ctx.fillText('📥 ถาดวางเงินชำระสินค้า', tray.x + tray.width / 2, tray.y + 24);
+
+            ctx.font = 'extrabold 32px Prompt';
+            ctx.fillStyle = totalTextColor;
+            ctx.fillText(`${trayTotal} บาท`, tray.x + tray.width / 2, tray.y + 65);
+
+            if (trayTotal === requiredPrice) {
+                ctx.font = 'bold 12px Prompt';
+                ctx.fillStyle = '#4ade80';
+                ctx.fillText('✓ ยอดเงินพอดีเป๊ะ!', tray.x + tray.width / 2, tray.y + 88);
+            } else if (trayTotal > requiredPrice) {
+                ctx.font = 'bold 12px Prompt';
+                ctx.fillStyle = '#f87171';
+                ctx.fillText(`! เกินมา ${trayTotal - requiredPrice} บาท`, tray.x + tray.width / 2, tray.y + 88);
+            }
+
+            // 3. Draw Money Pieces
+            gameState.currentMoneyPieces.forEach(piece => {
+                const isHovered = isCursorOverPiece(gameState.handCursor, piece);
+                const isHighlighted = piece.id === gameState.highlightedPieceId;
+                drawCartoonMoney(ctx, piece, isHovered, isHighlighted);
+            });
+
+            // 4. Draw Hand / Mouse Cursor Feedback
+            const cursor = gameState.handCursor;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cursor.x, cursor.y, cursor.isPinching ? 12 : 16, 0, Math.PI * 2);
+
+            if (cursor.state === 'holding') {
+                ctx.fillStyle = '#22c55e'; // Green
+            } else if (cursor.state === 'hover') {
+                ctx.fillStyle = '#facc15'; // Yellow
+            } else if (cursor.state === 'miss') {
+                ctx.fillStyle = '#ef4444'; // Red
+            } else {
+                ctx.fillStyle = '#38bdf8'; // Sky Blue
+            }
+
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            // Pinching ring effect
+            if (cursor.isPinching) {
+                ctx.beginPath();
+                ctx.arc(cursor.x, cursor.y, 22, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            if (!DOM.gameScreen.classList.contains('hidden')) {
+                animationFrameId = requestAnimationFrame(drawLoop);
+            }
+        }
+
+        function startCamera() {
+            if (!handsDetector) {
+                handsDetector = new Hands({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                });
+                handsDetector.setOptions({
+                    maxNumHands: 1,
+                    modelComplexity: 1,
+                    minDetectionConfidence: 0.6,
+                    minTrackingConfidence: 0.6
+                });
+                handsDetector.onResults(onHandResults);
+            }
+
+            if (!cameraController) {
+                cameraController = new Camera(DOM.webcamVideo, {
+                    onFrame: async () => {
+                        if (gameState.useCamera && !DOM.gameScreen.classList.contains('hidden')) {
+                            await handsDetector.send({ image: DOM.webcamVideo });
+                        }
+                    },
+                    width: 640,
+                    height: 480
+                });
+            }
+            cameraController.start().catch(err => {
+                console.warn("Camera failed to start, falling back to mouse/touch mode.", err);
+                toggleCamera(false);
+            });
+        }
+
+        function stopCamera() {
+            if (cameraController) {
+                try { cameraController.stop(); } catch (e) {}
+            }
+        }
+
+        function toggleCamera(enable) {
+            gameState.useCamera = enable;
+            if (enable) {
+                DOM.cameraIcon.className = "fa-solid fa-camera text-emerald-400";
+                DOM.cameraText.textContent = "โหมด: กล้อง AR";
+                DOM.handStatusTag.classList.remove('hidden');
+                startCamera();
+            } else {
+                DOM.cameraIcon.className = "fa-solid fa-hand text-slate-400";
+                DOM.cameraText.textContent = "โหมด: สัมผัส/เมาส์";
+                DOM.handStatusTag.classList.add('hidden');
+                stopCamera();
+            }
+        }
+
+        function processPayment() {
+            const currentQuestion = gameState.currentQuestion;
+            const trayTotal = getTrayTotalValue();
+            const price = currentQuestion.product.price;
+
+            if (trayTotal === price) {
+                // Correct payment!
+                soundFX.playSuccess();
+
+                // Calculate final question score
+                const questionScore = Math.max(0, gameState.questionBaseScore);
+                gameState.score += questionScore;
+
+                // Show Feedback Modal
+                DOM.feedbackIcon.className = "w-16 h-16 rounded-full mx-auto flex items-center justify-center text-3xl mb-3 bg-emerald-500/20 text-emerald-400 border border-emerald-500";
+                DOM.feedbackIcon.innerHTML = `<i class="fa-solid fa-check"></i>`;
+                DOM.feedbackTitle.textContent = "ชำระเงินถูกต้องพอดีเป๊ะ!";
+                DOM.feedbackDetail.textContent = `คุณได้รับ +${questionScore} คะแนน`;
+                DOM.explanationText.textContent = currentQuestion.explanation;
+
+                DOM.feedbackModal.classList.remove('hidden');
+                setTimeout(() => {
+                    DOM.feedbackCard.classList.remove('scale-95', 'opacity-0');
+                    DOM.feedbackCard.classList.add('scale-100', 'opacity-100');
+                }, 10);
+
+            } else {
+                // Incorrect payment!
+                soundFX.playWrong();
+                gameState.wrongAttemptsCount++;
+                gameState.totalWrongCount++;
+
+                if (trayTotal < price) {
+                    gameState.questionBaseScore -= 10;
+                } else {
+                    gameState.questionBaseScore -= 15;
+                }
+
+                // Shake Canvas feedback
+                DOM.gameCanvas.classList.add('shake-animation');
+                setTimeout(() => DOM.gameCanvas.classList.remove('shake-animation'), 500);
+            }
+        }
+
+        function triggerHint() {
+            soundFX.playHint();
+            gameState.questionBaseScore -= 20;
+
+            const q = gameState.currentQuestion;
+            // Pick first valid combination piece
+            const validCombo = q.validCombinations[0];
+            if (validCombo && validCombo.length > 0) {
+                gameState.highlightedPieceId = validCombo[0];
+            }
+        }
+
+        function loadLeaderboard() {
+            try {
+                const data = localStorage.getItem(STORAGE_KEY);
+                return data ? JSON.parse(data) : [];
+            } catch (e) {
+                console.error("Failed to load leaderboard:", e);
+                return [];
+            }
+        }
+
+        function saveLeaderboard(entry) {
+            try {
+                let records = loadLeaderboard();
+                records.push(entry);
+
+                // Sort: Score desc, correct desc, wrong asc, time asc
+                records.sort((a, b) => {
+                    if (b.score !== a.score) return b.score - a.score;
+                    if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+                    if (a.wrongCount !== b.wrongCount) return a.wrongCount - b.wrongCount;
+                    return a.timeSeconds - b.timeSeconds;
+                });
+
+                // Keep Top 50
+                records = records.slice(0, 50);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                return records;
+            } catch (e) {
+                console.error("Failed to save leaderboard:", e);
+                return [];
+            }
+        }
+
+        function renderLeaderboardUI() {
+            const records = loadLeaderboard();
+            DOM.leaderboardTableBody.innerHTML = '';
+
+            if (records.length === 0) {
+                DOM.leaderboardTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-6 text-center text-slate-500">ยังไม่มีบันทึกคะแนนในขณะนี้</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            records.slice(0, 10).forEach((item, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = idx % 2 === 0 ? 'bg-slate-800/40' : 'bg-slate-800/80';
+
+                let medal = `${idx + 1}`;
+                if (idx === 0) medal = '🥇';
+                else if (idx === 1) medal = '🥈';
+                else if (idx === 2) medal = '🥉';
+
+                tr.innerHTML = `
+                    <td class="py-2.5 px-2 font-bold">${medal}</td>
+                    <td class="py-2.5 px-2 font-medium text-amber-200"></td>
+                    <td class="py-2.5 px-2 text-center font-extrabold text-emerald-400">${item.score}</td>
+                    <td class="py-2.5 px-2 text-center">${item.correctCount}/10</td>
+                    <td class="py-2.5 px-2 text-right text-slate-400 text-xs">${item.timeFormatted}</td>
+                `;
+                // Safely insert player name to prevent XSS
+                tr.children[1].textContent = item.playerName;
+                DOM.leaderboardTableBody.appendChild(tr);
+            });
+        }
+
+        function finishGame() {
+            gameState.endTime = Date.now();
+            const totalTimeSeconds = Math.floor((gameState.endTime - gameState.startTime) / 1000);
+            const minutes = Math.floor(totalTimeSeconds / 60);
+            const seconds = totalTimeSeconds % 60;
+            const timeFormatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+            const entry = {
+                playerName: gameState.playerName,
+                score: gameState.score,
+                correctCount: 10,
+                wrongCount: gameState.totalWrongCount,
+                totalQuestions: 10,
+                percentage: 100,
+                timeSeconds: totalTimeSeconds,
+                timeFormatted: timeFormatted,
+                date: new Date().toLocaleDateString('th-TH')
+            };
+
+            const updatedRecords = saveLeaderboard(entry);
+            const isTop3 = updatedRecords.findIndex(r => r.score === entry.score && r.timeSeconds === entry.timeSeconds) < 3;
+
+            // Update Summary Screen UI
+            DOM.summaryFinalScore.textContent = gameState.score;
+            DOM.summaryAccuracy.textContent = '100%';
+            DOM.summaryCorrect.textContent = '10 / 10 ข้อ';
+            DOM.summaryTime.textContent = `${timeFormatted} นาที`;
+
+            if (isTop3) {
+                DOM.newHighScoreTag.classList.remove('hidden');
+            } else {
+                DOM.newHighScoreTag.classList.add('hidden');
+            }
+
+            DOM.gameScreen.classList.add('hidden');
+            DOM.summaryScreen.classList.remove('hidden');
+            stopCamera();
+        }
+
+        DOM.toggleCameraBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            toggleCamera(!gameState.useCamera);
+        });
+
+        DOM.toggleSoundBtn.addEventListener('click', () => {
+            gameState.isAudioOn = !gameState.isAudioOn;
+            soundFX.enabled = gameState.isAudioOn;
+            if (gameState.isAudioOn) {
+                DOM.soundIcon.className = "fa-solid fa-volume-high text-amber-400";
+                DOM.soundText.textContent = "เสียง: เปิด";
+                soundFX.playClick();
+            } else {
+                DOM.soundIcon.className = "fa-solid fa-volume-xmark text-slate-400";
+                DOM.soundText.textContent = "เสียง: ปิด";
+            }
+        });
+
+        DOM.startGameBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            initGame();
+        });
+
+        DOM.openLeaderboardBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            renderLeaderboardUI();
+            DOM.leaderboardModal.classList.remove('hidden');
+        });
+
+        DOM.closeLeaderboardBtn.addEventListener('click', () => DOM.leaderboardModal.classList.add('hidden'));
+        DOM.closeLeaderboardBtn2.addEventListener('click', () => DOM.leaderboardModal.classList.add('hidden'));
+
+        DOM.openGuideBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            DOM.guideModal.classList.remove('hidden');
+        });
+
+        DOM.closeGuideBtn.addEventListener('click', () => DOM.guideModal.classList.add('hidden'));
+        DOM.closeGuideBtn2.addEventListener('click', () => DOM.guideModal.classList.add('hidden'));
+
+        DOM.resetTrayBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            gameState.currentMoneyPieces.forEach(p => {
+                p.inTray = false;
+                p.x = p.homeX;
+                p.y = p.homeY;
+            });
+        });
+
+        DOM.payBtn.addEventListener('click', () => {
+            processPayment();
+        });
+
+        DOM.hintBtn.addEventListener('click', () => {
+            triggerHint();
+        });
+
+        DOM.nextQuestionBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            DOM.feedbackCard.classList.remove('scale-100', 'opacity-100');
+            DOM.feedbackCard.classList.add('scale-95', 'opacity-0');
+
+            setTimeout(() => {
+                DOM.feedbackModal.classList.add('hidden');
+                if (gameState.currentQuestionIndex + 1 < 10) {
+                    loadQuestion(gameState.currentQuestionIndex + 1);
+                } else {
+                    finishGame();
+                }
+            }, 200);
+        });
+
+        DOM.hudExitBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            stopCamera();
+            DOM.gameScreen.classList.add('hidden');
+            DOM.startScreen.classList.remove('hidden');
+        });
+
+        DOM.restartGameBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            initGame();
+        });
+
+        DOM.summaryLeaderboardBtn.addEventListener('click', () => {
+            soundFX.playClick();
+            renderLeaderboardUI();
+            DOM.leaderboardModal.classList.remove('hidden');
+        });
+
+    </script>
+</body>
+</html>
